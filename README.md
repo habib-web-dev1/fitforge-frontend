@@ -63,7 +63,7 @@ The frontend communicates with the Express.js backend through a **same-origin pr
 - Email/password registration and login via NextAuth.js Credentials Provider
 - JWT-based session management with access and refresh tokens
 - Role-based routing (USER / ADMIN)
-- Demo quick-login buttons for testing
+- Sign-in uses email and password. Public registration creates member accounts only.
 
 ### 👤 User Dashboard
 
@@ -158,7 +158,6 @@ Create a `.env` file in the root:
 
 ```env
 # Browser API calls go through the Next.js proxy (same-origin, no CORS)
-NEXT_PUBLIC_API_URL=/api/backend
 
 # Real backend URL — server-side only (proxy + NextAuth)
 BACKEND_URL=http://localhost:5000
@@ -175,7 +174,6 @@ VERCEL_AUTOMATION_BYPASS_SECRET=your_bypass_secret_here
 
 | Variable                          | Value                                      |
 | --------------------------------- | ------------------------------------------ |
-| `NEXT_PUBLIC_API_URL`             | `/api/backend`                             |
 | `BACKEND_URL`                     | `https://your-backend.vercel.app`          |
 | `NEXTAUTH_URL`                    | `https://fitforge-frontend-ten.vercel.app` |
 | `NEXTAUTH_SECRET`                 | Your secret string                         |
@@ -202,7 +200,7 @@ cd fitforge-frontend
 npm install
 
 # Copy environment file and fill in values
-cp .env.example .env
+# Create .env using the environment variables documented above.
 
 # Start development server
 npm run dev
@@ -264,3 +262,13 @@ This project is for portfolio and demonstration purposes.
 <div align="center">
   Built with ❤️ by <a href="https://github.com/habib-web-dev1">habib-web-dev1</a>
 </div>
+
+## Release checks
+
+1. Build and release the backend before this frontend. Set `BACKEND_URL` to the API origin without an `/api` suffix. Both the proxy and credentials sign-in use this server-only value. Set `NEXTAUTH_URL` to the frontend origin and configure `NEXTAUTH_SECRET`. Keep any backend deployment access secret in `VERCEL_AUTOMATION_BYPASS_SECRET` on the frontend server.
+2. Run `npm ci`, `npm run lint`, and `npm run build` in this directory. Run `npm start` for a local production preview. Use localhost origins for local testing.
+3. Verify `/api/backend/ready` returns HTTP 200 and `/api/backend/items?limit=1` returns a JSON catalog. A 502 can indicate a missing backend URL, a protected deployment redirect, a timeout or a non-JSON upstream response.
+4. On staging, use a dedicated test account to sign in, edit a saved plan, log a workout, reload and verify persistence. Check contact submission and the administrator inbox with test data. Test password recovery using a configured test mailbox.
+5. For rollback, restore the previous frontend first, then restore its matching backend if needed. Leave member records in place.
+
+Paid memberships are displayed as planned. The app does not process payments.

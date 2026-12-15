@@ -3,7 +3,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useSession } from 'next-auth/react';
 import { FitForgeApi } from '@/services/api';
-import { MessageSquare, Sparkles, X, Send, Dumbbell, Bot } from 'lucide-react';
+import Link from 'next/link';
+import { Sparkles, X, Send, Dumbbell, Bot } from 'lucide-react';
 
 interface ChatMessage {
   sender: 'user' | 'ai';
@@ -11,14 +12,15 @@ interface ChatMessage {
   time: Date;
 }
 
-export default function AiCoachChat() {
+export default function AiCoachChat({ inline = false, onReply }: { inline?: boolean; onReply?: () => void } = {}) {
   const { data: session } = useSession();
+  const dialog = useRef<HTMLDialogElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [prompt, setPrompt] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       sender: 'ai',
-      text: "Hello! I am your FitForge AI Fitness & Nutrition Coach. How can I help you optimize your workout routines, scale your progressive overloads, or format your macros today?",
+      text: "What would you like to work on today? Tell me about your routine, equipment or meal preferences.",
       time: new Date(),
     },
   ]);
@@ -31,6 +33,7 @@ export default function AiCoachChat() {
 
   useEffect(() => {
     if (isOpen) {
+      if (!dialog.current?.open) dialog.current?.showModal();
       scrollToBottom();
     }
   }, [isOpen, messages, loading]);
@@ -55,8 +58,10 @@ export default function AiCoachChat() {
     setLoading(true);
 
     try {
-      const res = await FitForgeApi.ai.chat(userText, session.accessToken as string);
+      const context = messages.slice(1).slice(-6).map(m => `${m.sender}: ${m.text}`).join("\n").slice(-12000);
+      const res = await FitForgeApi.ai.chat(userText, session.accessToken as string, context);
       if (res.success && res.data) {
+        onReply?.();
         setMessages((prev) => [
           ...prev,
           { sender: 'ai', text: res.data.response, time: new Date() },
@@ -64,10 +69,11 @@ export default function AiCoachChat() {
       } else {
         throw new Error('AI was unable to formulate a response.');
       }
-    } catch (error: any) {
+    } catch {
+      setPrompt(userText);
       setMessages((prev) => [
         ...prev,
-        { sender: 'ai', text: `Sorry, I encountered an error: ${error.message || 'AI timeout. Please try again.'}`, time: new Date() },
+        { sender: 'ai', text: 'Couldn’t reach the coach. Your question is ready to retry.', time: new Date() },
       ]);
     } finally {
       setLoading(false);
@@ -76,45 +82,40 @@ export default function AiCoachChat() {
 
   return (
     <>
-      {/* Floating Sparkle/Chat Button */}
-      <button
-        onClick={() => setIsOpen(true)}
-        className="fixed bottom-6 right-6 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-2xl hover:scale-110 active:scale-95 transition-all duration-200 cursor-pointer border border-white/20 group"
-        title="Open AI Fitness Coach"
-      >
-        <div className="absolute inset-0 rounded-full bg-primary/20 animate-ping group-hover:animate-none" />
-        <MessageSquare className="h-6 w-6 group-hover:hidden" />
-        <Sparkles className="h-6 w-6 hidden group-hover:block text-accent-neon" />
+      <button aria-haspopup="dialog" onClick={() => setIsOpen(true)}
+        className={inline
+          ? "flex items-center gap-2 rounded-full bg-volt px-5 py-3 text-sm font-bold text-black"
+          : "flex items-center gap-2 rounded-full border border-white/60 bg-black/40 px-4 py-3 text-sm font-bold text-white hover:bg-white/20 sm:px-6 sm:text-base"}>
+        <Sparkles size={17}/> Ask AI coach
       </button>
-
-      {/* Slide-out glassmorphic panel */}
       {isOpen && (
-        <div className="fixed inset-y-0 right-0 z-50 w-full sm:w-[450px] shadow-2xl glass border-l border-border/40 flex flex-col transition-all duration-300 animate-in slide-in-from-right">
+        <dialog ref={dialog} onClose={() => setIsOpen(false)} aria-label="AI fitness coach"
+          className="my-0 mr-0 ml-auto flex h-dvh max-h-dvh w-full max-w-[450px] flex-col border-l border-border bg-card text-base font-normal text-foreground shadow-2xl backdrop:bg-black/50">
           {/* Header */}
           <div className="flex items-center justify-between px-6 py-4 border-b border-border/40 bg-secondary/10 dark:bg-card/25 rounded-t-2xl">
             <div className="flex items-center gap-2">
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-                <Dumbbell className="h-5 w-5 animate-bounce" />
+                <Dumbbell className="h-5 w-5" />
               </div>
               <div>
                 <h3 className="font-display font-bold text-sm text-foreground flex items-center gap-1">
-                  FitForge AI Coach <Sparkles className="h-3.5 w-3.5 text-accent-neon fill-accent-neon" />
+                  FitForge AI Coach <Sparkles className="h-3.5 w-3.5 text-accent" />
                 </h3>
                 <span className="text-[10px] text-accent font-semibold uppercase tracking-wider flex items-center gap-1">
-                  <span className="h-1.5 w-1.5 rounded-full bg-accent animate-ping" /> Background Agent Online
+                  <span className="h-1.5 w-1.5 rounded-full bg-accent animate-ping" /> {session ? "Saved in AI history" : "Sign in to chat"}
                 </span>
               </div>
             </div>
             <button
-              onClick={() => setIsOpen(false)}
-              className="p-1 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+              aria-label="Close coach" onClick={() => dialog.current?.close()}
+              className="p-3 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
             >
               <X className="h-5 w-5" />
             </button>
           </div>
 
           {/* Messages body */}
-          <div className="flex-1 overflow-y-auto p-6 space-y-4">
+          <div role="log" aria-label="Coach messages" className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-4 sm:p-6">
             {messages.map((msg, i) => (
               <div
                 key={i}
@@ -130,7 +131,7 @@ export default function AiCoachChat() {
                   {msg.sender === 'user' ? 'ME' : <Bot className="h-4 w-4" />}
                 </div>
                 <div
-                  className={`rounded-2xl px-4 py-2.5 text-sm shadow-sm ${
+                  className={`min-w-0 rounded-2xl px-4 py-2.5 text-sm shadow-sm [overflow-wrap:anywhere] ${
                     msg.sender === 'user'
                       ? 'bg-primary text-primary-foreground rounded-tr-none'
                       : 'bg-card text-card-foreground border border-border/40 rounded-tl-none'
@@ -138,8 +139,8 @@ export default function AiCoachChat() {
                 >
                   <p className="whitespace-pre-line leading-relaxed">{msg.text}</p>
                   <span
-                    className={`block mt-1 text-[9px] text-right ${
-                      msg.sender === 'user' ? 'text-white/60' : 'text-muted-foreground'
+                    className={`block mt-1 text-[11px] text-right ${
+                      msg.sender === 'user' ? 'opacity-80' : 'text-muted-foreground'
                     }`}
                   >
                     {msg.time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
@@ -164,7 +165,7 @@ export default function AiCoachChat() {
             <div ref={messagesEndRef} />
           </div>
 
-          {/* Form input */}
+          {!session ? <Link href="/auth/login" className="m-4 rounded-full bg-volt px-5 py-3 text-center font-bold text-black">Sign in to chat</Link> : (
           <form
             onSubmit={handleSend}
             className="p-4 border-t border-border/40 bg-secondary/10 dark:bg-card/25 rounded-b-2xl flex gap-2"
@@ -173,19 +174,20 @@ export default function AiCoachChat() {
               type="text"
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
-              placeholder="Ask anything about routines, reps, rest, or macros..."
+              aria-label="Message coach" maxLength={4000} placeholder="Ask about your plan…"
               disabled={loading}
-              className="flex-1 bg-card text-foreground text-sm rounded-xl border border-border px-4 py-2.5 focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary disabled:opacity-50"
+              className="min-w-0 flex-1 bg-card text-foreground text-sm rounded-xl border border-border px-4 py-2.5 focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary disabled:opacity-50"
             />
             <button
-              type="submit"
+              type="submit" aria-label="Send message"
               disabled={loading || !prompt.trim()}
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow hover:bg-primary/95 hover:scale-[1.02] active:scale-95 disabled:opacity-50 transition-all cursor-pointer"
             >
               <Send className="h-4 w-4" />
             </button>
           </form>
-        </div>
+          )}
+        </dialog>
       )}
     </>
   );

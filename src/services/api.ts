@@ -6,7 +6,7 @@ const BASE_URL = "/api/backend";
 
 interface RequestOptions {
   method?: string;
-  body?: any;
+  body?: unknown;
   token?: string;
   headers?: Record<string, string>;
 }
@@ -45,11 +45,21 @@ async function request(path: string, options: RequestOptions = {}) {
 }
 
 export const FitForgeApi = {
+  contact: {
+    submit: (body: {name:string; email:string; reason:string; subject:string; message:string}) =>
+      request("/contact", { method:"POST", body }),
+    inbox: (token:string) => request("/contact", { token }),
+    resolve: (id:string, resolved:boolean, token:string) =>
+      request(`/contact/${id}`, { method:"PATCH", token, body:{resolved} }),
+  },
   // Auth
   auth: {
-    register: (body: any) =>
+    forgot: (email: string) => request("/auth/forgot", { method: "POST", body: { email } }),
+    reset: (token: string, password: string) =>
+      request("/auth/reset", { method: "POST", body: { token, password } }),
+    register: (body: { name: string; email: string; password: string }) =>
       request("/auth/register", { method: "POST", body }),
-    login: (body: any) => request("/auth/login", { method: "POST", body }),
+    login: (body: {email:string; password:string}) => request("/auth/login", { method: "POST", body }),
     refreshToken: (token: string) =>
       request("/auth/refresh-token", { method: "POST", body: { token } }),
   },
@@ -58,7 +68,7 @@ export const FitForgeApi = {
   users: {
     getAll: (token: string) => request("/users", { token }),
     getById: (id: string, token: string) => request(`/users/${id}`, { token }),
-    update: (id: string, body: any, token: string) =>
+    update: (id: string, body: Record<string, unknown>, token: string) =>
       request(`/users/${id}`, { method: "PATCH", body, token }),
     delete: (id: string, token: string) =>
       request(`/users/${id}`, { method: "DELETE", token }),
@@ -75,6 +85,7 @@ export const FitForgeApi = {
         category?: string;
         page?: number;
         limit?: number;
+        rating?: number;
         sort?: string;
       } = {},
     ) => {
@@ -83,14 +94,15 @@ export const FitForgeApi = {
       if (params.category) query.append("category", params.category);
       if (params.page) query.append("page", params.page.toString());
       if (params.limit) query.append("limit", params.limit.toString());
+      if (params.rating) query.append("rating", String(params.rating));
       if (params.sort) query.append("sort", params.sort);
       const qs = query.toString();
       return request(`/items${qs ? `?${qs}` : ""}`);
     },
     getById: (id: string) => request(`/items/${id}`),
-    create: (body: any, token: string) =>
+    create: (body: Record<string, unknown>, token: string) =>
       request("/items", { method: "POST", body, token }),
-    update: (id: string, body: any, token: string) =>
+    update: (id: string, body: Record<string, unknown>, token: string) =>
       request(`/items/${id}`, { method: "PATCH", body, token }),
     delete: (id: string, token: string) =>
       request(`/items/${id}`, { method: "DELETE", token }),
@@ -109,6 +121,9 @@ export const FitForgeApi = {
 
   // Bookings
   bookings: {
+    mine: (token: string) => request("/bookings/mine", { token }),
+    saveContent: (id: string, content: string, revision: number, token: string) =>
+      request(`/bookings/${id}/content`, { method: "PATCH", token, body: { content, revision } }),
     getAll: (token: string, status?: string) => {
       const path = status ? `/bookings?status=${status}` : "/bookings";
       return request(path, { token });
@@ -123,6 +138,14 @@ export const FitForgeApi = {
 
   // Dashboard
   dashboard: {
+    catalog: (token: string) => request("/dashboard/catalog", { token }),
+    moderation: (token: string) => request("/dashboard/moderation", { token }),
+    settings: (token: string) => request("/dashboard/settings", { token }),
+    saveSettings: (token: string, body: { registrations: boolean; reviews: boolean; ai: boolean; model: string }) =>
+      request("/dashboard/settings", { method: "PATCH", token, body }),
+    overview: (token: string) => request("/dashboard/me", { token }),
+    activity: (token: string, body: { weeklyGoal: number } | { day: string; logged: boolean }) =>
+      request("/dashboard/me", { method: "PATCH", token, body }),
     getStats: (token: string) => request("/dashboard/stats", { token }),
     getChartData: (token: string) =>
       request("/dashboard/chart-data", { token }),
@@ -130,8 +153,8 @@ export const FitForgeApi = {
 
   // AI
   ai: {
-    chat: (prompt: string, token: string) =>
-      request("/ai/chat", { method: "POST", body: { prompt }, token }),
+    chat: (prompt: string, token: string, context = "") =>
+      request("/ai/chat", { method: "POST", body: { prompt, context }, token }),
     generateDescription: (title: string, token: string) =>
       request("/ai/generate-description", {
         method: "POST",

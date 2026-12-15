@@ -1,156 +1,34 @@
-import React from "react";
 import Link from "next/link";
-import {
-  Dumbbell,
-  Globe,
-  Send,
-  Flame,
-  Mail,
-  Phone,
-  MapPin,
-} from "lucide-react";
+import Brand from "./Brand";
+
+const groups = [
+  { title: "Training", links: [["Explore plans", "/explore"], ["Dashboard", "/dashboard"], ["Memberships", "/#pricing"]] },
+  { title: "FitForge", links: [["About us", "/about"], ["Fitness blog", "/blog"], ["Contact", "/contact"]] },
+];
 
 export default function Footer() {
   return (
-    <footer className="w-full bg-secondary border-t border-border/40 text-secondary-foreground mt-auto">
-      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
-          {/* Brand details */}
-          <div className="space-y-4">
-            <Link href="/" className="flex items-center gap-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground p-1.5">
-                <Dumbbell className="h-5 w-5" />
-              </div>
-              <span className="font-display text-lg font-bold tracking-tight text-white">
-                FIT<span className="text-primary">FORGE</span>
-              </span>
-            </Link>
-            <p className="text-sm text-muted-foreground max-w-xs">
-              Forging hyper-customized fitness plans, meal splits, and tracking
-              active routines autonomously using agentic AI.
+    <footer className="mt-auto border-t border-white/10 bg-[#0c1010] text-white">
+      <div className="mx-auto max-w-7xl px-5 pb-8 pt-14 sm:px-8">
+        <div className="grid grid-cols-2 gap-10 md:grid-cols-[2fr_1fr_1fr]">
+          <div className="col-span-2 md:col-span-1">
+            <Brand />
+            <p className="mt-4 max-w-xs text-sm leading-6 text-zinc-300">
+              Workout plans, meal ideas and an AI coach to help you plan your week.
             </p>
-            <div className="flex space-x-4">
-              <a
-                href="#"
-                className="text-muted-foreground hover:text-primary transition-colors"
-              >
-                <Send className="h-5 w-5" />
-              </a>
-              <a
-                href="#"
-                className="text-muted-foreground hover:text-primary transition-colors"
-              >
-                <Flame className="h-5 w-5" />
-              </a>
-              <a
-                href="#"
-                className="text-muted-foreground hover:text-primary transition-colors"
-              >
-                <Globe className="h-5 w-5" />
-              </a>
-            </div>
           </div>
-
-          {/* Site navigation columns */}
-          <div>
-            <h3 className="text-sm font-bold tracking-wider uppercase text-white mb-4">
-              Core Ecosystem
-            </h3>
-            <ul className="space-y-2 text-sm">
-              <li>
-                <Link
-                  href="/explore"
-                  className="text-muted-foreground hover:text-white transition-colors"
-                >
-                  Explore Blueprints
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/dashboard"
-                  className="text-muted-foreground hover:text-white transition-colors"
-                >
-                  Athlete Dashboard
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/#pricing"
-                  className="text-muted-foreground hover:text-white transition-colors"
-                >
-                  Pricing Models
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          <div>
-            <h3 className="text-sm font-bold tracking-wider uppercase text-white mb-4">
-              Company & Resources
-            </h3>
-            <ul className="space-y-2 text-sm">
-              <li>
-                <Link
-                  href="/about"
-                  className="text-muted-foreground hover:text-white transition-colors"
-                >
-                  About Our Vision
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/blog"
-                  className="text-muted-foreground hover:text-white transition-colors"
-                >
-                  Fitness Knowledge Blog
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/contact"
-                  className="text-muted-foreground hover:text-white transition-colors"
-                >
-                  Contact Us
-                </Link>
-              </li>
-              <li>
-                <a
-                  href="#"
-                  className="text-muted-foreground hover:text-white transition-colors"
-                >
-                  Privacy Policy
-                </a>
-              </li>
-            </ul>
-          </div>
-
-          {/* Contact coordinates */}
-          <div>
-            <h3 className="text-sm font-bold tracking-wider uppercase text-white mb-4">
-              Contact Info
-            </h3>
-            <ul className="space-y-3 text-sm text-muted-foreground">
-              <li className="flex items-center gap-2">
-                <Mail className="h-4 w-4 text-primary" />
-                <span>support@fitforge.ai</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <Phone className="h-4 w-4 text-primary" />
-                <span>+1 (800) 555-PLAN</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <MapPin className="h-4 w-4 text-primary" />
-                <span>Silicon Valley, California, USA</span>
-              </li>
-            </ul>
-          </div>
+          {groups.map(group => (
+            <nav key={group.title} aria-label={group.title}>
+              <h2 className="mb-3 font-bold">{group.title}</h2>
+              {group.links.map(([label, href]) => (
+                <Link key={href} href={href} className="block w-fit py-2 text-sm text-zinc-300 hover:text-volt">{label}</Link>
+              ))}
+            </nav>
+          ))}
         </div>
-
-        <div className="mt-12 pt-8 border-t border-border/20 text-center text-xs text-muted-foreground">
-          <p>
-            © {new Date().getFullYear()} FitForge AI. All rights reserved.
-            Forging elite performance.
-          </p>
+        <div className="mt-10 flex flex-wrap justify-between gap-3 border-t border-white/15 pt-6 text-sm text-zinc-400">
+          <span>© {new Date().getFullYear()} FitForge</span>
+          <a href="mailto:support@fitforge.ai" className="hover:text-volt">support@fitforge.ai</a>
         </div>
       </div>
     </footer>

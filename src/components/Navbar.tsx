@@ -1,288 +1,102 @@
 "use client";
 
-import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useSession, signOut } from "next-auth/react";
+import { signOut, useSession } from "next-auth/react";
+import { useEffect, useRef, useState } from "react";
+import { Menu, Moon, Sun, X, LogOut } from "lucide-react";
+import Brand from "./Brand";
 import { useTheme } from "./Providers";
-import {
-  Menu,
-  X,
-  Sun,
-  Moon,
-  Dumbbell,
-  User,
-  LogOut,
-  LayoutDashboard,
-  Compass,
-  BookOpen,
-  Info,
-  Mail,
-} from "lucide-react";
+
+const publicLinks = [
+  ["Home", "/"], ["Explore", "/explore"], ["Blog", "/blog"],
+  ["About", "/about"], ["Contact", "/contact"],
+];
+const memberLinks = [
+  ["Dashboard", "/dashboard"], ["Explore", "/explore"],
+  ["My plans", "/dashboard/user/saved"], ["AI history", "/dashboard/user/history"],
+  ["Profile", "/dashboard/user/profile"],
+];
 
 export default function Navbar() {
   const { data: session } = useSession();
   const { theme, toggleTheme } = useTheme();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const nav = useRef<HTMLElement>(null);
+  const links = session?.user.role === "ADMIN"
+    ? [["Admin", "/dashboard/admin/analytics"], ...memberLinks]
+    : session ? memberLinks : publicLinks;
 
-  const loggedOutRoutes = [
-    { name: "Home", path: "/", icon: Dumbbell },
-    { name: "Explore Routines", path: "/explore", icon: Compass },
-    { name: "Fitness Blog", path: "/blog", icon: BookOpen },
-    { name: "About Us", path: "/about", icon: Info },
-    { name: "Contact", path: "/contact", icon: Mail },
-  ];
+  useEffect(() => {
+    if (!open) return;
+    function dismiss(event: Event) {
+      if (!nav.current?.contains(event.target as Node)) setOpen(false);
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setOpen(false);
+        trigger.current?.focus();
+      }
+    }
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("focusin", dismiss);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("focusin", dismiss);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
 
-  const loggedInRoutes = [
-    { name: "Dashboard", path: "/dashboard", icon: LayoutDashboard },
-    { name: "Explore Routines", path: "/explore", icon: Compass },
-    { name: "My Workout Hub", path: "/dashboard/user/saved", icon: Dumbbell },
-    { name: "Athlete Profile", path: "/dashboard/user/profile", icon: User },
-    { name: "AI Gen History", path: "/dashboard/user/history", icon: BookOpen },
-  ];
+  const navigation = links.map(([label, href]) => {
+    const current = pathname === href || (href === "/explore" && pathname.startsWith("/explore/"));
+    return (
+      <Link key={href} href={href} aria-current={current ? "page" : undefined}
+        onClick={() => setOpen(false)}
+        className={`rounded-xl px-3 py-3 text-sm font-semibold transition-colors lg:rounded-full lg:py-2 ${
+          current ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground hover:bg-muted"
+        }`}>
+        {label}
+      </Link>
+    );
+  });
 
-  // If user is admin, append Admin dashboard link to logged in routes
-  if (session?.user?.role === "ADMIN") {
-    loggedInRoutes.unshift({
-      name: "Admin Control",
-      path: "/dashboard/admin/analytics",
-      icon: LayoutDashboard,
-    });
-  }
-
-  const activeRoutes = session ? loggedInRoutes : loggedOutRoutes;
-
-  const isActive = (path: string) => {
-    if (path === "/") return pathname === "/";
-    return pathname.startsWith(path);
-  };
+  const actions = session ? (
+    <button onClick={() => signOut({ callbackUrl: "/" })}
+      className="flex items-center gap-2 rounded-full border border-border px-4 py-2.5 hover:bg-muted">
+      <LogOut size={16}/> Sign out
+    </button>
+  ) : (
+    <>
+      <Link href="/auth/login" className="rounded-full px-4 py-3 hover:bg-muted">Sign in</Link>
+      <Link href="/auth/register" className="rounded-full bg-volt px-5 py-3 text-[#101410] hover:brightness-95">Get started</Link>
+    </>
+  );
 
   return (
-    <nav className="sticky top-0 z-50 w-full border-b border-border/40 glass backdrop-blur-md transition-all duration-200">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="flex h-16 items-center justify-between">
-          {/* Logo brand */}
-          <div className="flex items-center">
-            <Link href="/" className="flex items-center gap-2 group">
-              <div className="flex h-10 w-10 items-center justify-between rounded-xl bg-primary text-primary-foreground p-2 transition-transform duration-300 group-hover:rotate-12">
-                <Dumbbell className="h-6 w-6" />
-              </div>
-              <span className="font-display text-xl font-extrabold tracking-tight">
-                FIT<span className="text-primary">FORGE</span>
-                <span className="text-xs font-semibold px-1.5 py-0.5 ml-1 rounded bg-accent-neon/20 text-accent font-sans">
-                  AI
-                </span>
-              </span>
-            </Link>
-          </div>
-
-          {/* Desktop navigation */}
-          <div className="hidden md:flex items-center gap-6">
-            <div className="flex gap-1">
-              {activeRoutes.map((route) => (
-                <Link
-                  key={route.path}
-                  href={route.path}
-                  className={`px-3 py-2 rounded-lg text-sm font-medium transition-all duration-150 flex items-center gap-1.5 ${
-                    isActive(route.path)
-                      ? "bg-primary/10 text-primary font-semibold"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                  }`}
-                >
-                  <route.icon className="h-4 w-4" />
-                  {route.name}
-                </Link>
-              ))}
-            </div>
-
-            <div className="flex items-center gap-3 border-l border-border pl-4">
-              {/* Theme Toggle button */}
-              <button
-                onClick={toggleTheme}
-                className="p-2 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-all duration-150"
-                title={
-                  theme === "dark"
-                    ? "Switch to Light Mode"
-                    : "Switch to Dark Mode"
-                }
-              >
-                {theme === "dark" ? (
-                  <Sun className="h-5 w-5 text-amber-500 animate-pulse" />
-                ) : (
-                  <Moon className="h-5 w-5" />
-                )}
-              </button>
-
-              {/* Authentication interface items */}
-              {session ? (
-                <div className="relative">
-                  <button
-                    onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
-                    className="flex items-center gap-2 rounded-full p-0.5 border-2 border-primary/40 focus:outline-none hover:border-primary transition-all duration-150"
-                  >
-                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-secondary text-secondary-foreground font-semibold text-sm">
-                      {session.user?.name ? (
-                        session.user.name.charAt(0).toUpperCase()
-                      ) : (
-                        <User className="h-4 w-4" />
-                      )}
-                    </div>
-                  </button>
-
-                  {profileDropdownOpen && (
-                    <>
-                      <div
-                        className="fixed inset-0 z-10"
-                        onClick={() => setProfileDropdownOpen(false)}
-                      />
-                      <div className="absolute right-0 mt-2 w-56 origin-top-right rounded-xl bg-card border border-border p-2 shadow-2xl z-20 transition-all duration-200">
-                        <div className="px-3 py-2 border-b border-border/60">
-                          <p className="text-sm font-semibold truncate">
-                            {session.user?.name || "Athlete"}
-                          </p>
-                          <p className="text-xs text-muted-foreground truncate">
-                            {session.user?.email}
-                          </p>
-                          <span className="inline-block mt-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-primary/15 text-primary">
-                            {session.user?.role} ATHLETE
-                          </span>
-                        </div>
-                        <div className="py-1">
-                          <Link
-                            href="/dashboard/user/profile"
-                            className="flex items-center gap-2 px-3 py-2 text-sm rounded-lg hover:bg-muted text-foreground transition-colors"
-                            onClick={() => setProfileDropdownOpen(false)}
-                          >
-                            <User className="h-4 w-4" /> Athlete Profile
-                          </Link>
-                          <button
-                            onClick={() => {
-                              setProfileDropdownOpen(false);
-                              signOut({ callbackUrl: "/" });
-                            }}
-                            className="flex w-full items-center gap-2 px-3 py-2 text-sm rounded-lg hover:bg-red-500/10 text-red-500 transition-colors text-left"
-                          >
-                            <LogOut className="h-4 w-4" /> Sign Out
-                          </button>
-                        </div>
-                      </div>
-                    </>
-                  )}
-                </div>
-              ) : (
-                <div className="flex items-center gap-2">
-                  <Link
-                    href="/auth/login"
-                    className="px-4 py-2 rounded-lg text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors"
-                  >
-                    Login
-                  </Link>
-                  <Link
-                    href="/auth/register"
-                    className="px-4 py-2 rounded-lg text-sm font-bold bg-primary text-primary-foreground hover:bg-primary/95 shadow-md shadow-primary/20 hover:scale-[1.02] active:scale-95 transition-all"
-                  >
-                    Forge Plan Free
-                  </Link>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Mobile menu trigger */}
-          <div className="flex md:hidden items-center gap-2">
-            <button
-              onClick={toggleTheme}
-              className="p-2 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground"
-            >
-              {theme === "dark" ? (
-                <Sun className="h-5 w-5 text-amber-500" />
-              ) : (
-                <Moon className="h-5 w-5" />
-              )}
-            </button>
-            <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground"
-            >
-              {mobileMenuOpen ? (
-                <X className="h-6 w-6" />
-              ) : (
-                <Menu className="h-6 w-6" />
-              )}
-            </button>
-          </div>
+    <nav ref={nav} aria-label="Primary" className="sticky top-0 z-50 border-b border-border bg-background/95 backdrop-blur-xl">
+      <div className="mx-auto flex h-18 max-w-7xl items-center justify-between gap-3 px-5 sm:px-8">
+        <Brand />
+        <div className="hidden items-center gap-1 lg:flex">{navigation}</div>
+        <div className="flex items-center gap-2">
+          <button onClick={toggleTheme} aria-label={theme === "dark" ? "Use light theme" : "Use dark theme"}
+            className="grid size-11 place-items-center rounded-full hover:bg-muted">
+            {theme === "dark" ? <Sun size={19}/> : <Moon size={19}/>}
+          </button>
+          <div className="hidden items-center gap-1 text-sm font-bold lg:flex">{actions}</div>
+          <button ref={trigger} aria-label={open ? "Close navigation" : "Open navigation"}
+            aria-expanded={open} aria-controls="mobile-links" onClick={() => setOpen(!open)}
+            className="grid size-11 place-items-center rounded-full bg-muted lg:hidden">
+            {open ? <X size={20}/> : <Menu size={20}/>}
+          </button>
         </div>
       </div>
-
-      {/* Mobile navigation panel */}
-      {mobileMenuOpen && (
-        <div className="md:hidden glass border-t border-border/40 px-4 pt-2 pb-4 space-y-1">
-          {activeRoutes.map((route) => (
-            <Link
-              key={route.path}
-              href={route.path}
-              className={`flex items-center gap-2 px-3 py-2.5 rounded-lg text-base font-medium transition-colors ${
-                isActive(route.path)
-                  ? "bg-primary/10 text-primary"
-                  : "text-muted-foreground hover:bg-muted"
-              }`}
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              <route.icon className="h-5 w-5" />
-              {route.name}
-            </Link>
-          ))}
-          <div className="border-t border-border/40 mt-3 pt-3">
-            {session ? (
-              <div className="space-y-2">
-                <div className="px-3 py-2">
-                  <p className="text-sm font-semibold truncate">
-                    {session.user?.name}
-                  </p>
-                  <p className="text-xs text-muted-foreground truncate">
-                    {session.user?.email}
-                  </p>
-                </div>
-                <Link
-                  href="/dashboard/user/profile"
-                  className="flex items-center gap-2 px-3 py-2 rounded-lg text-base text-muted-foreground hover:bg-muted"
-                  onClick={() => setMobileMenuOpen(false)}
-                >
-                  <User className="h-5 w-5" /> Athlete Profile
-                </Link>
-                <button
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    signOut({ callbackUrl: "/" });
-                  }}
-                  className="flex w-full items-center gap-2 px-3 py-2 rounded-lg text-base text-red-500 hover:bg-red-500/10 text-left"
-                >
-                  <LogOut className="h-5 w-5" /> Sign Out
-                </button>
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 gap-2 px-2">
-                <Link
-                  href="/auth/login"
-                  className="flex items-center justify-center px-4 py-2.5 rounded-lg text-sm font-semibold border border-border hover:bg-muted"
-                  onClick={() => setMobileMenuOpen(false)}
-                >
-                  Login
-                </Link>
-                <Link
-                  href="/auth/register"
-                  className="flex items-center justify-center px-4 py-2.5 rounded-lg text-sm font-bold bg-primary text-primary-foreground hover:bg-primary/95"
-                  onClick={() => setMobileMenuOpen(false)}
-                >
-                  Register
-                </Link>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+      <div id="mobile-links" hidden={!open} className="absolute inset-x-0 top-full max-h-[calc(100dvh-4.5rem)] overflow-y-auto border-b border-border bg-background p-5 shadow-xl lg:hidden">
+        <div className="grid">{navigation}</div>
+        <div className="mt-4 flex items-center gap-3 border-t border-border pt-4 text-sm font-bold">{actions}</div>
+      </div>
     </nav>
   );
 }

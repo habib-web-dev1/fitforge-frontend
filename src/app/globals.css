@@ -1,52 +1,58 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap');
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
+  color-scheme: light;
+  --volt: #c1fa57;
   --background: #f8fafc;
   --foreground: #0f172a;
   --card: #ffffff;
   --card-foreground: #0f172a;
   --popover: #ffffff;
   --popover-foreground: #0f172a;
-  --primary: #ff5722;
+  --primary: #bf410d;
   --primary-foreground: #ffffff;
   --secondary: #1e293b;
   --secondary-foreground: #ffffff;
   --muted: #f1f5f9;
-  --muted-foreground: #64748b;
-  --accent: #15b315; /* Active deep green */
-  --accent-neon: #39ff14; /* Accent neon green for highlights */
+  --muted-foreground: #566475;
+  --accent: #477000; /* Active deep green */
+  --accent-neon: var(--volt); /* Accent neon green for highlights */
   --accent-foreground: #ffffff;
   --border: #e2e8f0;
   --input: #e2e8f0;
-  --ring: #ff5722;
+  --ring: #bf410d;
   --radius: 1rem;
 }
 
 /* Enforce dark-mode theme custom properties */
 :root.dark {
-  --background: #0b0f19;
+  color-scheme: dark;
+  --background: #0c1010;
   --foreground: #f8fafc;
-  --card: #141b2b;
+  --card: #151a19;
   --card-foreground: #f8fafc;
-  --popover: #141b2b;
+  --popover: #151a19;
   --popover-foreground: #f8fafc;
-  --primary: #ff5722;
-  --primary-foreground: #ffffff;
+  --primary: var(--volt);
+  --primary-foreground: #101410;
   --secondary: #1e293b;
   --secondary-foreground: #ffffff;
-  --muted: #1a2336;
+  --muted: #212825;
   --muted-foreground: #94a3b8;
-  --accent: #39ff14; /* Neon green in dark mode for stunning highlights */
-  --accent-neon: #39ff14;
-  --accent-foreground: #0b0f19;
-  --border: #1e2b44;
-  --input: #1e2b44;
-  --ring: #ff5722;
+  --accent: var(--volt); /* Neon green in dark mode for stunning highlights */
+  --accent-neon: var(--volt);
+  --accent-foreground: #0c1010;
+  --border: #303935;
+  --input: #303935;
+  --ring: var(--volt);
   --radius: 1rem;
 }
 
-@theme {
+@theme inline {
+  --color-volt: var(--volt);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -92,7 +98,7 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .dark .glass {
-  background: rgba(20, 27, 43, 0.7);
+  background: rgba(21, 26, 25, 0.7);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.05);
@@ -112,4 +118,26 @@ h1, h2, h3, h4, h5, h6 {
   background: linear-gradient(90deg, var(--muted) 25%, var(--border) 50%, var(--muted) 75%);
   background-size: 200% 100%;
   animation: shimmer 1.5s infinite;
+}
+
+html { scroll-padding-top: 5rem; }
+button:enabled { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--ring); outline-offset: 3px; }
+footer :focus-visible { outline-color: var(--volt); }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto !important; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Keep background content stationary while a dialog has focus. */
+html:has(dialog[open]) { overflow: hidden; }
+@media (max-width: 639px) {
+  input:not([type="checkbox"]):not([type="radio"]), textarea, select {
+    font-size: 1rem;
+  }
 }

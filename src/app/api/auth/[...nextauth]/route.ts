@@ -1,18 +1,8 @@
+import { backendRequest } from "@/services/backend.server";
 import NextAuth, { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 
-// authorize() runs server-side on Vercel.
-// We call our own proxy (/api/backend/auth/login) which:
-//   1. runs server-to-server (no CORS)
-//   2. injects x-vercel-protection-bypass header automatically
-// NEXTAUTH_URL must be set in Vercel env vars so this absolute URL resolves.
-function getLoginUrl(): string {
-  const base =
-    process.env.NEXTAUTH_URL || "https://fitforge-frontend-ten.vercel.app";
-  return `${base}/api/backend/auth/login`;
-}
-
-export const authOptions: NextAuthOptions = {
+const authOptions: NextAuthOptions = {
   providers: [
     CredentialsProvider({
       name: "FitForge AI",
@@ -26,7 +16,7 @@ export const authOptions: NextAuthOptions = {
         }
 
         try {
-          const response = await fetch(getLoginUrl(), {
+          const response = await backendRequest("auth/login", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -48,15 +38,15 @@ export const authOptions: NextAuthOptions = {
             role: res.data.user.role,
             accessToken: res.data.accessToken,
             refreshToken: res.data.refreshToken,
-          } as any;
-        } catch (err: any) {
-          throw new Error(err.message || "Login failed. Please try again.");
+          };
+        } catch {
+          throw new Error("Login failed. Please try again.");
         }
       },
     }),
   ],
   callbacks: {
-    async jwt({ token, user }: any) {
+    async jwt({ token, user }) {
       if (user) {
         token.id = user.id;
         token.role = user.role;
@@ -65,7 +55,7 @@ export const authOptions: NextAuthOptions = {
       }
       return token;
     },
-    async session({ session, token }: any) {
+    async session({ session, token }) {
       if (token && session.user) {
         session.user.id = token.id;
         session.user.role = token.role;

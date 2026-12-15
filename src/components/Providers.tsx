@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useSyncExternalStore } from 'react';
 import { SessionProvider } from 'next-auth/react';
 
 type Theme = 'light' | 'dark';
@@ -12,33 +12,27 @@ interface ThemeContextType {
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
+function subscribe(listener: () => void) {
+  const observer = new MutationObserver(listener);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+  return () => observer.disconnect();
+}
+
+function readTheme(): Theme {
+  return document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+}
+
+function toggleTheme() {
+  document.documentElement.classList.toggle('dark');
+  try {
+    localStorage.setItem('fitforge-theme', readTheme());
+  } catch {
+    // Storage may be unavailable in private browsing.
+  }
+}
+
 export function Providers({ children }: { children: React.ReactNode }) {
-  const [theme, setTheme] = useState<Theme>('dark'); // Default to sleek premium dark mode!
-
-  useEffect(() => {
-    // Read cached theme if available
-    const cachedTheme = localStorage.getItem('fitforge-theme') as Theme;
-    if (cachedTheme) {
-      setTheme(cachedTheme);
-    } else if (window.matchMedia('(prefers-color-scheme: light)').matches) {
-      setTheme('light');
-    }
-  }, []);
-
-  useEffect(() => {
-    const root = window.document.documentElement;
-    if (theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
-    localStorage.setItem('fitforge-theme', theme);
-  }, [theme]);
-
-  const toggleTheme = () => {
-    setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
-  };
-
+  const theme = useSyncExternalStore<Theme>(subscribe, readTheme, () => 'dark');
   return (
     <SessionProvider>
       <ThemeContext.Provider value={{ theme, toggleTheme }}>

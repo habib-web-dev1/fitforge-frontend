@@ -1,151 +1,50 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import { 
-  Settings, Bot, ToggleLeft, ToggleRight, Sparkles, 
-  CheckCircle2, AlertCircle, Wrench, ShieldCheck, Save
-} from 'lucide-react';
+import { useState } from "react";
+import { FitForgeApi } from "@/services/api";
+import { Title, useAdmin, primary, field, panel, secondary } from "../shared";
 
-export default function EngineSettingsPage() {
-  const [model, setModel] = useState('gemini-2.5-flash');
-  const [maintenance, setMaintenance] = useState(false);
-  const [branding, setBranding] = useState('FitForge AI');
-  const [accent, setAccent] = useState('orange');
-  const [webhook, setWebhook] = useState('https://api.fitforge.ai/webhooks/activity');
-  const [success, setSuccess] = useState('');
+type Settings = Parameters<typeof FitForgeApi.dashboard.saveSettings>[1];
+const toggles = [
+  ["registrations","New accounts","Allow visitors to register. Existing members can still sign in when paused."],
+  ["reviews","Review submissions","Allow members to post reviews. Existing reviews remain visible."],
+  ["ai","AI tools","Enable coaching, plan revisions, descriptions and summaries for all accounts."],
+] as const;
 
-  const handleSave = (e: React.FormEvent) => {
-    e.preventDefault();
-    setSuccess('');
-    
-    // Simulate save success
-    setTimeout(() => {
-      setSuccess('Global operational engine settings applied and saved successfully.');
-    }, 400);
-  };
-
-  return (
-    <div className="space-y-6">
-      {/* Title */}
-      <div>
-        <h1 className="font-display text-2xl font-extrabold text-foreground">Global Engine Settings</h1>
-        <p className="text-xs text-muted-foreground mt-0.5">Control active LLM models, update operational maintenance settings, and manage branding variables.</p>
+export default function SettingsPage() {
+  const { data, token, setData, feedback, setNotice } = useAdmin<Settings>(FitForgeApi.dashboard.settings);
+  const [draft, setDraft] = useState<Settings>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const config = draft ?? data;
+  return <div className="max-w-3xl space-y-6">
+    <Title title="Platform settings"/>{feedback}
+    {config && <form className={panel+" space-y-6"} onSubmit={async event=>{
+      event.preventDefault(); setBusy(true); setError("");
+      try {
+        const result = await FitForgeApi.dashboard.saveSettings(token,config);
+        if (!result.success || !result.data) throw new Error();
+        setData(result.data); setDraft(undefined); setNotice("Settings saved.");
+      } catch { setError("Couldn’t save settings. Your changes are still here."); }
+      finally { setBusy(false); }
+    }}>
+      <h2 className="text-xl font-bold">Platform access</h2>
+      {toggles.map(([key,title,text])=><label key={key} className="flex cursor-pointer items-center justify-between gap-5 border-t border-border pt-5">
+        <span><strong>{title}</strong><span className="mt-1 block text-sm text-muted-foreground">{text}</span></span>
+        <input type="checkbox" role="switch" aria-label={title} className="h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-zinc-400 p-1 before:block before:size-4 before:rounded-full before:bg-black before:transition-transform checked:bg-volt checked:before:translate-x-5"
+          checked={config[key]} disabled={busy} onChange={e=>setDraft({...config,[key]:e.target.checked})}/>
+      </label>)}
+      <label className="grid gap-2 text-sm font-semibold">AI model
+        <select className={field} disabled={busy || !config.ai} value={config.model} onChange={e=>setDraft({...config,model:e.target.value})}>
+          <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
+          <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
+        </select>
+      </label>
+      {error && <p role="alert">{error}</p>}
+      <div className="flex flex-wrap justify-end gap-3">
+        <button type="button" className={secondary} disabled={!draft || busy} onClick={()=>{setDraft(undefined);setError("");}}>Discard</button>
+        <button className={primary} disabled={!draft || busy}>{busy ? "Saving…" : "Save changes"}</button>
       </div>
-
-      {success && (
-        <div className="rounded-xl bg-accent-neon/15 border border-accent-neon/20 p-4 flex items-center gap-2 text-sm text-accent animate-in fade-in duration-200">
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
-          <p>{success}</p>
-        </div>
-      )}
-
-      <div className="max-w-3xl border border-border/60 rounded-2xl bg-card p-6 shadow-sm">
-        <form onSubmit={handleSave} className="space-y-6">
-          {/* Section 1: AI Engines */}
-          <div className="space-y-4">
-            <h3 className="text-sm font-bold uppercase tracking-wider text-primary flex items-center gap-1.5">
-              <Bot className="h-4.5 w-4.5" /> AI Engine Configuration
-            </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
-                  Active AI Model
-                </label>
-                <select
-                  value={model}
-                  onChange={(e) => setModel(e.target.value)}
-                  className="w-full bg-background border border-border rounded-xl px-3 py-2.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer text-foreground"
-                >
-                  <option value="gemini-2.5-flash">Google Gemini 2.5 Flash (Default)</option>
-                  <option value="gemini-2.5-pro">Google Gemini 2.5 Pro (Heavy reasoning)</option>
-                  <option value="gemini-2.0-flash">Google Gemini 2.0 Flash (Fast stream)</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
-                  API Request Webhook Trigger
-                </label>
-                <input
-                  type="text"
-                  value={webhook}
-                  onChange={(e) => setWebhook(e.target.value)}
-                  placeholder="Webhook URL endpoint..."
-                  className="w-full bg-background border border-border rounded-xl px-3 py-2.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary"
-                />
-              </div>
-            </div>
-          </div>
-
-          <hr className="border-border/40" />
-
-          {/* Section 2: Maintenance & Safety */}
-          <div className="space-y-4">
-            <h3 className="text-sm font-bold uppercase tracking-wider text-primary flex items-center gap-1.5">
-              <Wrench className="h-4.5 w-4.5" /> Maintenance & Safety
-            </h3>
-            <div className="flex items-center justify-between p-4 border border-border/40 rounded-xl bg-secondary/5 dark:bg-muted/10">
-              <div>
-                <h4 className="text-xs font-bold text-foreground">Operational Maintenance Mode</h4>
-                <p className="text-[11px] text-muted-foreground mt-0.5">Toggle to block standard user interactions and show maintenance screens during window deployments.</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setMaintenance(!maintenance)}
-                className="focus:outline-none cursor-pointer"
-              >
-                {maintenance ? (
-                  <ToggleRight className="h-9 w-9 text-primary" />
-                ) : (
-                  <ToggleLeft className="h-9 w-9 text-muted-foreground/50" />
-                )}
-              </button>
-            </div>
-          </div>
-
-          <hr className="border-border/40" />
-
-          {/* Section 3: Branding */}
-          <div className="space-y-4">
-            <h3 className="text-sm font-bold uppercase tracking-wider text-primary flex items-center gap-1.5">
-              <ShieldCheck className="h-4.5 w-4.5" /> Platform Styling & Branding
-            </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
-                  Organization Branding Name
-                </label>
-                <input
-                  type="text"
-                  value={branding}
-                  onChange={(e) => setBranding(e.target.value)}
-                  className="w-full bg-background border border-border rounded-xl px-3 py-2.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
-                  Theme Accent Palette
-                </label>
-                <select
-                  value={accent}
-                  onChange={(e) => setAccent(e.target.value)}
-                  className="w-full bg-background border border-border rounded-xl px-3 py-2.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer text-foreground"
-                >
-                  <option value="orange">Active Orange / Neon Green (Default)</option>
-                  <option value="slate">Sleek Slate / White</option>
-                </select>
-              </div>
-            </div>
-          </div>
-
-          {/* Submit */}
-          <button
-            type="submit"
-            className="w-full py-3 px-4 rounded-xl bg-primary text-primary-foreground font-bold hover:bg-primary/95 transition-all text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer shadow shadow-primary/10"
-          >
-            <Save className="h-4 w-4" /> Save operational configurations
-          </button>
-        </form>
-      </div>
-    </div>
-  );
+    </form>}
+  </div>;
 }

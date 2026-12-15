@@ -1,210 +1,121 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import { useSession } from 'next-auth/react';
-import { FitForgeApi } from '@/services/api';
-import { Sparkles, X, ChevronRight, Check, AlertCircle, Dumbbell, RefreshCw } from 'lucide-react';
+import { useEffect, useRef, useState } from "react";
+import { Sparkles, X } from "lucide-react";
+import { FitForgeApi } from "@/services/api";
 
-interface ToneScaleModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  initialContent?: string;
-  onApplyModification?: (modifiedContent: string) => void;
-}
+export type SavedPlan = {
+  _id: string;
+  item: { _id: string; title: string; description: string; category: string; image: string; location: string } | null;
+  personalContent?: string;
+  revision?: number;
+  status: "active" | "completed" | "archived";
+  createdAt: string;
+};
 
-export default function ToneScaleModal({ isOpen, onClose, initialContent = '', onApplyModification }: ToneScaleModalProps) {
-  const { data: session } = useSession();
-  const [content, setContent] = useState(initialContent || "Bench Press: 4 sets x 8 reps (80kg)\nSquats: 3 sets x 10 reps (100kg)\nOverhead Press: 3 sets x 8 reps (50kg)");
-  const [profile, setProfile] = useState("Make Harder / Progressive Overload");
-  const [modifiedResult, setModifiedResult] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState(false);
+export default function ToneScaleModal({ plan, token, close, saved }: {
+  plan: SavedPlan;
+  token: string;
+  close: () => void;
+  saved: (plan: SavedPlan) => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const original = plan.item?.description ?? "";
+  const initial = plan.personalContent ?? original;
+  const [draft, setDraft] = useState(initial);
+  const [instruction, setInstruction] = useState("");
+  const [suggestion, setSuggestion] = useState("");
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const [discard, setDiscard] = useState(false);
+  useEffect(() => { dialog.current?.showModal(); }, []);
 
-  const modificationProfiles = [
-    { name: "Make Harder / Progressive Overload", desc: "Scale weights, sets, reps, or reduce recovery rest times." },
-    { name: "Regress / Simpler Exercises", desc: "Simplify movement patterns for beginners or post-injury athletes." },
-    { name: "Swap Ingredients for Vegan Alternatives", desc: "Replace meat, dairy, and eggs with high-protein plant-based alternatives." },
-    { name: "Fix Form Description", desc: "Elaborate posture directives, bio-mechanical cues, and safety tips." }
-  ];
+  function dismiss() {
+    if (busy === "save") return;
+    if (draft !== initial || suggestion) setDiscard(true);
+    else close();
+  }
 
-  if (!isOpen) return null;
-
-  const handleModify = async () => {
-    if (!content.trim()) {
-      setError('Please provide content to modify');
-      return;
-    }
-
-    if (!session) {
-      setError('Please login to execute AI modifications.');
-      return;
-    }
-
-    setLoading(true);
-    setError('');
-    setSuccess(false);
-
+  async function generate() {
+    setBusy("ai");
+    setError("");
     try {
-      const res = await FitForgeApi.ai.modify({
-        content,
-        modificationProfile: profile
-      }, session.accessToken as string);
+      const result = await FitForgeApi.ai.modify({
+        content: [plan.item?.title, plan.item?.category, draft].filter(Boolean).join("\n"),
+        modificationProfile: instruction.trim(),
+      }, token);
+      const text = result.data?.modifiedContent?.trim();
+      if (!result.success || !text) throw new Error();
+      setSuggestion(text);
+    } catch {
+      setError("The coach couldn’t generate a revision. Your draft is still here. Try again or edit it yourself.");
+    } finally { setBusy(""); }
+  }
 
-      if (res.success && res.data) {
-        setModifiedResult(res.data.modifiedContent);
-        setSuccess(true);
-      } else {
-        throw new Error('AI modification pipeline returned an empty response.');
-      }
-    } catch (err: any) {
-      setError(err.message || 'Failed to modify plan. Please try again.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleApply = () => {
-    if (onApplyModification && modifiedResult) {
-      onApplyModification(modifiedResult);
-    }
-    setModifiedResult('');
-    setSuccess(false);
-    onClose();
-  };
+  async function save() {
+    setBusy("save");
+    setError("");
+    try {
+      const result = await FitForgeApi.bookings.saveContent(plan._id, draft, plan.revision ?? 0, token);
+      if (!result.success || !result.data?.personalContent) throw new Error("Couldn’t save this plan.");
+      saved({ ...plan, personalContent: result.data.personalContent, revision: result.data.revision });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn’t save. Please retry.");
+    } finally { setBusy(""); }
+  }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
-      {/* Backdrop */}
-      <div className="fixed inset-0 bg-background/80 backdrop-blur-sm" onClick={onClose} />
-
-      {/* Modal Card */}
-      <div className="relative w-full max-w-4xl rounded-2xl border border-border bg-card p-6 shadow-2xl z-10 flex flex-col max-h-[90vh] overflow-y-auto animate-in zoom-in-95 duration-200">
-        {/* Close Button */}
-        <button
-          onClick={onClose}
-          className="absolute right-4 top-4 p-1 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-        >
-          <X className="h-5 w-5" />
-        </button>
-
-        {/* Title */}
-        <div className="flex items-center gap-2 mb-4">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-            <Sparkles className="h-5 w-5 animate-pulse text-accent-neon" />
-          </div>
-          <div>
-            <h2 className="font-display text-lg font-bold text-foreground">AI Plan & Tone Modifier</h2>
-            <p className="text-xs text-muted-foreground">Modify specific routine reps, scale load overloads, or convert diet ingredients instantly.</p>
-          </div>
+    <dialog ref={dialog} aria-labelledby="plan-title" onCancel={event => { event.preventDefault(); dismiss(); }}
+      className="m-auto max-h-[92dvh] w-[94vw] max-w-3xl rounded-3xl border border-border bg-card text-foreground shadow-xl backdrop:bg-black/65">
+      <div className="flex items-start justify-between gap-3 border-b border-border p-5">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-widest text-primary">Personal copy</p>
+          <h2 id="plan-title" className="mt-1 text-xl font-bold">{plan.item?.title ?? "Saved plan"}</h2>
         </div>
-
-        {error && (
-          <div className="mb-4 rounded-xl bg-red-500/10 border border-red-500/20 p-3 flex items-center gap-2 text-sm text-red-500">
-            <AlertCircle className="h-4 w-4 shrink-0" />
-            <p>{error}</p>
-          </div>
-        )}
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-          {/* Controls Column */}
-          <div className="space-y-4">
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
-                1. Select Modification Profile
-              </label>
-              <div className="space-y-2">
-                {modificationProfiles.map((p) => (
-                  <button
-                    key={p.name}
-                    type="button"
-                    onClick={() => setProfile(p.name)}
-                    className={`w-full text-left p-3 rounded-xl border transition-all duration-150 cursor-pointer flex justify-between items-center ${
-                      profile === p.name
-                        ? 'border-primary bg-primary/5 text-foreground'
-                        : 'border-border hover:border-muted-foreground/30 text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    <div>
-                      <p className="text-sm font-semibold">{p.name}</p>
-                      <p className="text-[11px] text-muted-foreground mt-0.5">{p.desc}</p>
-                    </div>
-                    {profile === p.name && <Check className="h-4 w-4 text-primary shrink-0" />}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
-                2. Input Workout Day / Meal Segment
-              </label>
-              <textarea
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
-                rows={5}
-                placeholder="Paste the routine, exercises, sets, or diet segments here..."
-                className="w-full bg-background border border-border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary placeholder-muted-foreground/60 resize-none font-mono"
-              />
-            </div>
-
-            <button
-              onClick={handleModify}
-              disabled={loading}
-              className="w-full py-3 px-4 rounded-xl bg-primary text-primary-foreground font-bold hover:bg-primary/95 transition-all shadow-md shadow-primary/20 hover:scale-[1.01] active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
-            >
-              {loading ? (
-                <>
-                  <RefreshCw className="h-4 w-4 animate-spin" /> Rewriting Segment...
-                </>
-              ) : (
-                <>
-                  <Sparkles className="h-4 w-4 text-accent-neon fill-accent-neon" /> Apply Agent Modification
-                </>
-              )}
-            </button>
-          </div>
-
-          {/* Results Column */}
-          <div className="flex flex-col border border-border rounded-2xl bg-secondary/5 dark:bg-card/25 p-4 min-h-[300px]">
-            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2 flex items-center gap-1.5">
-              <Dumbbell className="h-3.5 w-3.5" /> Output Program Variant
-            </span>
-
-            <div className="flex-1 overflow-y-auto bg-card rounded-xl border border-border/60 p-4 font-mono text-sm leading-relaxed whitespace-pre-wrap select-text">
-              {loading ? (
-                <div className="space-y-2.5 animate-pulse">
-                  <div className="h-4 bg-muted rounded w-3/4" />
-                  <div className="h-4 bg-muted rounded w-5/6" />
-                  <div className="h-4 bg-muted rounded w-2/3" />
-                  <div className="h-4 bg-muted rounded w-1/2" />
-                </div>
-              ) : modifiedResult ? (
-                modifiedResult
-              ) : (
-                <span className="text-muted-foreground/60 italic">Your modified program will appear here. Choose a profile on the left and hit generate...</span>
-              )}
-            </div>
-
-            {modifiedResult && (
-              <div className="mt-4 flex gap-2">
-                <button
-                  onClick={() => setModifiedResult('')}
-                  className="flex-1 py-2 px-3 rounded-lg border border-border text-sm font-semibold hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer text-center"
-                >
-                  Discard
-                </button>
-                <button
-                  onClick={handleApply}
-                  className="flex-1 py-2 px-3 rounded-lg bg-primary text-primary-foreground text-sm font-bold hover:bg-primary/95 transition-colors cursor-pointer flex items-center justify-center gap-1"
-                >
-                  Apply Changes <ChevronRight className="h-4 w-4" />
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
+        <button disabled={busy === "save"} aria-label="Close editor" className="rounded-full bg-muted p-2" onClick={dismiss}><X size={19}/></button>
       </div>
-    </div>
+      {discard ? <div className="space-y-5 p-6">
+        <p>Discard your unsaved changes?</p>
+        <div className="flex gap-5 font-semibold">
+          <button onClick={() => setDiscard(false)}>Keep editing</button>
+          <button className="text-red-600 dark:text-red-300" onClick={close}>Discard changes</button>
+        </div>
+      </div> : <>
+        <div className="space-y-4 p-5">
+          <div className="flex justify-between gap-3 text-sm font-semibold">
+            <label htmlFor="draft">Your plan</label>
+            {original && draft !== original && <button disabled={!!busy || !!suggestion} className="text-primary" onClick={() => setDraft(original)}>Restore original</button>}
+          </div>
+          <textarea id="draft" value={draft} maxLength={20000} disabled={!!busy || !!suggestion} onChange={e => setDraft(e.target.value)}
+            className="min-h-44 w-full rounded-xl border border-border bg-background p-4 text-sm leading-6"/>
+          {suggestion ? <div className="space-y-3 rounded-2xl bg-muted p-4">
+            <h3 className="font-bold">Suggested revision</h3>
+            <p className="whitespace-pre-wrap text-sm leading-6">{suggestion}</p>
+            <div className="flex flex-wrap gap-5 text-sm font-semibold">
+              <button className="text-primary" onClick={() => { setDraft(suggestion); setSuggestion(""); }}>Use in draft</button>
+              <button onClick={() => setSuggestion("")}>Keep my draft</button>
+            </div>
+          </div> : <div className="space-y-3 rounded-2xl bg-muted p-4">
+            <label htmlFor="change" className="flex items-center gap-2 font-semibold"><Sparkles size={17}/>Customize with AI</label>
+            <textarea id="change" maxLength={500} value={instruction} disabled={!!busy} onChange={e => setInstruction(e.target.value)}
+              placeholder="Try a shorter session, equipment swaps or ingredient alternatives."
+              className="w-full rounded-xl bg-card p-3 text-sm"/>
+            <button disabled={!!busy || !instruction.trim() || !draft.trim() || draft.length > 20000}
+              className="rounded-full border border-border bg-card px-4 py-2 text-sm font-bold disabled:opacity-50" onClick={generate}>
+              {busy === "ai" ? "Preparing revision…" : "Preview revision"}
+            </button>
+          </div>}
+          {draft.length > 20000 && <p role="alert">Shorten the draft to 20,000 characters before saving.</p>}
+          {error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</p>}
+        </div>
+        <div className="sticky bottom-0 flex items-center justify-end gap-5 border-t border-border bg-card p-4 text-sm font-bold">
+          <button disabled={busy === "save"} onClick={dismiss}>Cancel</button>
+          <button disabled={!!busy || !!suggestion || !draft.trim() || draft === initial || draft.length > 20000}
+            className="rounded-full bg-volt px-5 py-3 text-black disabled:opacity-50" onClick={save}>
+            {busy === "save" ? "Saving…" : "Save changes"}
+          </button>
+        </div>
+      </>}
+    </dialog>
   );
 }
